@@ -1,0 +1,754 @@
+{
+  "name": "26_10",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-560, -20],
+      "id": "54dab6f8-1226-466e-9674-30da99a3bc10",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://vnexpress.net/rss/giao-duc.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [-520, 160],
+      "id": "c4a0eccd-4bf8-4d8c-ba83-b3001113cbc5",
+      "name": "RSS VnExpress Giáo dục"
+    },
+    {
+      "parameters": {
+        "url": "https://dantri.com.vn/rss/giao-duc-huong-nghiep.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [-520, 300],
+      "id": "7b5569e4-b896-4fc6-9f13-14f18aa1db30",
+      "name": "RSS Dân trí Giáo dục"
+    },
+    {
+      "parameters": {
+        "url": "https://thanhnien.vn/rss/giao-duc.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [-520, 460],
+      "id": "bda29941-bbfd-48db-bbbc-203dd5726910",
+      "name": "RSS Thanh Niên Giáo dục"
+    },
+    {
+      "parameters": {
+        "url": "https://tuoitre.vn/rss/giao-duc.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [-520, 600],
+      "id": "589a4091-b04f-4091-81e9-f7b07f70faa7",
+      "name": "RSS Tuổi Trẻ Giáo dục"
+    },
+    {
+      "parameters": {
+        "url": "https://vietnamnet.vn/rss/giao-duc.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [-520, 700],
+      "id": "5bc18db2-0781-4cb6-9748-642445bc5f73",
+      "name": "RSS VietnamNet Giáo dục"
+    },
+    {
+      "parameters": {
+        "jsCode": "// XỬ LÝ DỮ LIỆU RSS TỪ TẤT CẢ NGUỒN\nconst allItems = [];\n\nfor (const item of $input.all()) {\n  if (item.json.title && item.json.link) {\n    const title = item.json.title.toLowerCase();\n    const content = (item.json.content || item.json.description || '').toLowerCase();\n    const fullText = title + ' ' + content;\n    \n    // Loại bỏ các bài viết không liên quan đến giáo dục đại học\n    const excludeKeywords = ['mầm non', 'tiểu học', 'trung học', 'thpt', 'thcs', 'thiếu nhi', 'trẻ em'];\n    const isRelevant = !excludeKeywords.some(keyword => fullText.includes(keyword));\n    \n    if (isRelevant) {\n      allItems.push({\n        source: 'rss',\n        title: item.json.title,\n        content: item.json.content || item.json.description || '',\n        url: item.json.link,\n        publishedAt: item.json.pubDate || new Date().toISOString(),\n        sourceName: item.json.source || 'Báo điện tử',\n        category: 'giáo dục'\n      });\n    }\n  }\n}\n\nreturn allItems.map(item => ({ json: item }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-180, 260],
+      "id": "9cbb4c02-c4fd-49b7-a0ae-ad97d8ca3581",
+      "name": "Xử lý và lọc RSS",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// BỘ TỪ KHÓA MỞ RỘNG CHO TRƯỜNG ĐH CỬU LONG\nconst Truong = [\n  \"đại học cửu long\", \"mku\", \"dhcl\", \"trường cửu long\", \n  \"cửu long university\", \"đh cửu long\", \"đại học cửu long (mku)\",\n  \"mekong university\", \"trường đại học cửu long\", \"đhcl\",\n  \"cửu long\", \"cuu long\", \"mekong\", \"mku university\"\n];\n\n// BỘ TỪ KHÓA TIÊU CỰC PHÂN LOẠI THEO NHÓM\nconst tuKhoaTieuCuc = {\n  \"chất lượng đào tạo\": [\n    \"chất lượng kém\", \"đào tạo kém\", \"giảng viên yếu\", \"chương trình lạc hậu\",\n    \"bằng cấp không giá trị\", \"không đạt chuẩn\", \"kiểm định chất lượng\",\n    \"đào tạo không hiệu quả\", \"phòng học tồi tàn\", \"cơ sở vật chất nghèo nàn\"\n  ],\n  \"tài chính - học phí\": [\n    \"học phí cao\", \"tăng học phí\", \"thu phí bất hợp lý\", \"lừa đảo học phí\",\n    \"chiếm đoạt tiền\", \"thu tiền không minh bạch\", \"phí phát sinh\",\n    \"lạm thu\", \"vụ lợi tài chính\"\n  ],\n  \"quản lý - tổ chức\": [\n    \"quản lý yếu kém\", \"bê bối\", \"scam\", \"lừa đảo\", \"gian lận\",\n    \"thiếu minh bạch\", \"tham nhũng\", \"tiêu cực\", \"bất công\",\n    \"đình chỉ\", \"kỷ luật\", \"sa thải\", \"cắt giảm\", \"khủng hoảng\"\n  ],\n  \"tuyển sinh\": [\n    \"lừa đảo tuyển sinh\", \"quảng cáo sai sự thật\", \"hứa hẹn ảo\",\n    \"tuyển sinh ồ ạt\", \"chạy theo số lượng\", \"lừa sinh viên\"\n  ],\n  \"việc làm sau tốt nghiệp\": [\n    \"thất nghiệp\", \"không có việc làm\", \"bằng không xin được việc\",\n    \"cam kết việc làm ảo\", \"lừa dối việc làm\"\n  ],\n  \"khác\": [\n    \"phốt\", \"bóc phốt\", \"tố cáo\", \"khiếu nại\", \"tranh chấp\",\n    \"kiện tụng\", \"bê bối tình dục\", \"quấy rối\", \"bạo lực\",\n    \"an toàn\", \"vệ sinh\", \"ý thức\", \"đạo đức\"\n  ]\n};\n\n// Lấy thời gian ở VN\nconst thoiGian = new Date().toLocaleString(\"vi-VN\", {\n  timeZone: \"Asia/Ho_Chi_Minh\",\n  hour12: false\n});\n\n// Hàm kiểm tra và phân loại\nconst phanLoaiTieuCuc = (text) => {\n  const loaiTieuCuc = [];\n  const tuKhoaTimThay = [];\n  \n  for (const [loai, dsTuKhoa] of Object.entries(tuKhoaTieuCuc)) {\n    for (const tu of dsTuKhoa) {\n      if (text.includes(tu)) {\n        loaiTieuCuc.push(loai);\n        tuKhoaTimThay.push(tu);\n        break;\n      }\n    }\n  }\n  \n  return { loaiTieuCuc, tuKhoaTimThay };\n};\n\nconst ketQua = items\n  .map(item => {\n    const tieuDe = (item.json.title || \"\").toLowerCase();\n    const noiDung = (item.json.content || \"\").toLowerCase();\n    const vanBan = tieuDe + \" \" + noiDung;\n\n    // Kiểm tra có liên quan đến trường ĐH Cửu Long\n    const lienQuanTruong = Truong.some(tu => vanBan.includes(tu));\n    \n    if (lienQuanTruong) {\n      const { loaiTieuCuc, tuKhoaTimThay } = phanLoaiTieuCuc(vanBan);\n      \n      if (loaiTieuCuc.length > 0) {\n        return {\n          json: {\n            TieuDe: item.json.title,\n            Link: item.json.url,\n            NoiDung: item.json.content,\n            TuKhoa: tuKhoaTimThay.join(\", \"),\n            LoaiTieuCuc: loaiTieuCuc.join(\", \"),\n            MucDoUuTien: loaiTieuCuc.length > 2 ? \"CAO\" : loaiTieuCuc.length > 1 ? \"TRUNG BÌNH\" : \"THẤP\",\n            NgayPhatHien: thoiGian,\n            Nguon: item.json.sourceName\n          }\n        };\n      }\n    }\n    return null;\n  })\n  .filter(Boolean);\nreturn ketQua;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-20, 100],
+      "id": "1d3ffde8-1f3b-4a80-99a0-4f6077c272dc",
+      "name": "Phân tích và phân loại tiêu cực",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "1ObrhIGTGgUZrMRs1DTT88JvvVNttnW7D2A04SOIjwwo",
+          "mode": "list",
+          "cachedResultName": "Bai_Viet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ObrhIGTGgUZrMRs1DTT88JvvVNttnW7D2A04SOIjwwo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ObrhIGTGgUZrMRs1DTT88JvvVNttnW7D2A04SOIjwwo/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [200, 240],
+      "id": "f5e933a5-c9f2-476b-bcff-e9efad8c51b5",
+      "name": "Đọc dữ liệu cũ từ Sheets",
+      "credentials": {
+        "googleApi": {
+          "id": "bDfKP49GQmA772n5",
+          "name": "API Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.1,
+      "position": [360, 80],
+      "id": "19063e41-6713-4c8d-a2db-9b13af7e4897",
+      "name": "Gộp dữ liệu"
+    },
+    {
+      "parameters": {
+        "jsCode": "const oldArticles = items.filter(i => i.json.row_number);\nconst newArticles = items.filter(i => !i.json.row_number && i.json.TieuDe);\n\nif (newArticles.length === 0) {\n  return [{ json: { status: \"Không có bài viết mới\" } }];\n}\n\nconst oldList = oldArticles.map(a => ({\n  title: (a.json.TieuDe || \"\").trim().toLowerCase(),\n  link: (a.json.LinkBaiViet || a.json.Link || \"\").trim().toLowerCase()\n}));\n\nconst uniqueArticles = newArticles.filter(a => {\n  const title = (a.json.TieuDe || \"\").trim().toLowerCase();\n  const link = (a.json.Link || \"\").trim().toLowerCase();\n\n  return !oldList.some(o =>\n    o.title === title ||\n    o.link === link\n  );\n});\n\nreturn uniqueArticles.length > 0 ? uniqueArticles : [{ json: { status: \"Tất cả bài viết đã tồn tại\" } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [540, 200],
+      "id": "82a11e99-5bec-4a9f-8498-84df6e455e03",
+      "name": "Kiểm tra trùng lặp",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "check-title",
+              "leftValue": "={{ $json.TieuDe }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [720, 80],
+      "id": "496112c0-01f3-4273-8ff9-f0e2f264b199",
+      "name": "Kiểm tra có bài viết mới"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1ObrhIGTGgUZrMRs1DTT88JvvVNttnW7D2A04SOIjwwo",
+          "mode": "list",
+          "cachedResultName": "Bai_Viet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ObrhIGTGgUZrMRs1DTT88JvvVNttnW7D2A04SOIjwwo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ObrhIGTGgUZrMRs1DTT88JvvVNttnW7D2A04SOIjwwo/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "TieuDe": "={{ $json.TieuDe }}",
+            "LinkBaiViet": "={{ $json.Link }}",
+            "NoiDung": "={{ $json.NoiDung }}",
+            "TuKhoa": "={{ $json.TuKhoa }}",
+            "NgayPhatHien": "={{ $json.NgayPhatHien }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "TieuDe",
+              "displayName": "TieuDe",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LinkBaiViet",
+              "displayName": "LinkBaiViet",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "NoiDung",
+              "displayName": "NoiDung",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "TuKhoa",
+              "displayName": "TuKhoa",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "NgayPhatHien",
+              "displayName": "NgayPhatHien",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [920, 200],
+      "id": "29391095-0deb-473c-816e-41dd6036c5b1",
+      "name": "Lưu bài viết vào Sheets",
+      "credentials": {
+        "googleApi": {
+          "id": "bDfKP49GQmA772n5",
+          "name": "API Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// TẠO 1 BÀI VIẾT TIÊU CỰC MẪU ĐỂ TEST XỬ LÝ RSS\nconst baiVietMau = [\n  {\n    \"source\": \"rss\",\n    \"title\": \"Sinh viên tố cáo Trường ĐH Cửu Long thu phí bất hợp lý và lừa đảo học phí\",\n    \"content\": \"Nhiều sinh viên Trường Đại học Cửu Long (MKU) phản ánh về việc nhà trường thu nhiều khoản phí không rõ ràng, không có trong thông báo chính thức. Các khoản phí phát sinh khiến sinh viên gặp khó khăn về tài chính. Sinh viên cho biết họ cảm thấy bị lừa đảo khi nhà trường không minh bạch trong việc thu chi. Chất lượng đào tạo cũng bị đánh giá là kém và không đáp ứng yêu cầu thực tế.\",\n    \"url\": \"https://vnexpress.net/sinh-vien-to-cao-dh-cuu-long-123456.html\",\n    \"publishedAt\": new Date().toISOString(),\n    \"sourceName\": \"VnExpress\",\n    \"category\": \"giáo dục\"\n  }\n];\n\nreturn baiVietMau.map(item => ({ \n  json: {\n    source: item.source,\n    title: item.title,\n    content: item.content,\n    url: item.url, \n    publishedAt: item.publishedAt,\n    sourceName: item.sourceName,\n    category: item.category\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-260, -20],
+      "id": "0faa8cc7-6754-4b5a-a5d3-c83d8e844cde",
+      "name": "Bài viết test tiêu cực"
+    },
+    {
+      "parameters": {
+        "jsCode": "// HIỂN THỊ KẾT QUẢ XỬ LÝ\nconst items = $input.all();\n\nconsole.log('=== KẾT QUẢ XỬ LÝ BÀI VIẾT ===');\nconsole.log(`📊 Tổng số bài viết mới: ${items.length}`);\n\nif (items.length > 0) {\n  console.log('\\n📰 Danh sách bài viết mới:');\n  items.forEach((item, index) => {\n    console.log(`\\n${index + 1}. ${item.json.TieuDe}`);\n    console.log(`   🔗 ${item.json.Link}`);\n    console.log(`   📅 ${item.json.NgayPhatHien}`);\n    console.log(`   📰 ${item.json.Nguon}`);\n  });\n} else {\n  console.log('✅ Không có bài viết mới nào về ĐH Cửu Long');\n}\n\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2040, 2200],
+      "id": "37f7d4b8-ef26-4524-a866-29ed09cc46ae",
+      "name": "Hiển thị kết quả"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=BÁO CÁO PHÂN TÍCH BÀI VIẾT TIÊU CỰC - TRƯỜNG ĐH CỬU LONG\n\nTHÔNG TIN BÀI VIẾT GỐC:\n• Thời gian phát hiện: {{ $json.NgayPhatHien }}\n• Link bài viết: {{ $json.LinkBaiViet }}\n• Tiêu đề: {{ $json.TieuDe }}\n• Nội dung: {{ $json.NoiDung }}\n\nYÊU CẦU PHÂN TÍCH CHI TIẾT:\n\n1. TÓM TẮT VẤN Đ� TIÊU CỰC:\n   - Mô tả ngắn gọn vấn đề (1-2 câu)\n   - Xác định loại vấn đề: [Chất lượng đào tạo / Tài chính học phí / Quản lý tổ chức / Tuyển sinh / Việc làm sau tốt nghiệp / Khác]\n   - Mức độ nghiêm trọng: [Nhẹ / Trung bình / Nghiêm trọng / Rất nghiêm trọng]\n\n2. ĐÁNH GIÁ MỨC ĐỘ ẢNH HƯỞNG:\n\n   A. QUY MÔ LAN TRUYỀN:\n   • Phạm vi: [Cá nhân / Nhóm nhỏ / Cộng đồng / Toàn xã hội]\n   • Tốc độ lan truyền: [Chậm / Trung bình / Nhanh / Rất nhanh]\n   • Nền tảng: [Báo chí / MXH / Diễn đàn / Khác]\n\n   B. MỨC ĐỘ ẢNH HƯỞNG CỤ THỂ:\n   • THẤP (<100 tương tác):\n     - Ý kiến cá nhân, không có bằng chứng\n     - Chưa xuất hiện trên báo chí chính thống\n     - Không liên quan trực tiếp đến hoạt động chính của trường\n\n   • TRUNG BÌNH (100 - <1.000 tương tác):\n     - Có bằng chứng cụ thể nhưng chưa nghiêm trọng\n     - Được chia sẻ trong cộng đồng mục tiêu\n     - Có thể xuất hiện trên các trang tin nhỏ\n\n   • CAO (≥1.000 tương tác hoặc báo chí lớn):\n     - Có bằng chứng rõ ràng, có thể xác minh\n     - Xuất hiện trên báo chí uy tín\n     - Liên quan đến vấn đề pháp lý, an toàn, đạo đức\n     - Ảnh hưởng trực tiếp đến uy tín và thương hiệu\n\n3. HƯỚNG XỬ LÝ ĐỀ XUẤT CHI TIẾT:\n\n   A. GIAI ĐOẠN 1 - XÁC MINH THÔNG TIN (0-6 giờ):\n   • Liên hệ tác giả/bộ phận liên quan để thu thập thông tin\n   • Thu thập bằng chứng: ảnh, video, tài liệu liên quan\n   • Đánh giá tính xác thực của thông tin\n   • Xác định phạm vi ảnh hưởng thực tế\n\n   B. GIAI ĐOẠN 2 - XỬ LÝ NỘI BỘ (6-24 giờ):\n   • Thành lập tổ công tác xử lý sự cố\n   • Rà soát quy trình, nhân sự liên quan\n   • Đào tạo/bổ sung kiến thức nếu cần thiết\n   • Xử lý kỷ luật (nếu có sai phạm)\n\n   C. GIAI ĐOẠN 3 - PHẢN HỒI CÔNG KHAI (24-48 giờ):\n   • Thông báo chính thức, ghi nhận phản ánh\n   • Cam kết khắc phục và cải thiện\n   • Cung cấp thông tin minh bạch, trung thực\n   • Cảm ơn sự đóng góp của cộng đồng\n\n   D. GIAI ĐOẠN 4 - THEO DÕI & NGĂN CHẶN (48+ giờ):\n   • Đánh giá hiệu quả xử lý\n   • Điều chỉnh chiến lược truyền thông\n   • Chuẩn bị kịch bản ứng phó khủng hoảng\n   • Xây dựng biện pháp phòng ngừa tái diễn\n\n4. KHUYẾN NGHỊ CỤ THỂ:\n\n   A. VỚI BỘ PHẬN TRUYỀN THÔNG:\n   • [Khuyến nghị cụ thể cho truyền thông]\n\n   B. VỚI BAN LÃNH ĐẠO:\n   • [Khuyến nghị cụ thể cho lãnh đạo]\n\n   C. VỚI CÁC PHÒNG BAN LIÊN QUAN:\n   • [Khuyến nghị cụ thể cho các phòng ban]\n\n5. LƯU Ý QUAN TRỌNG:\n\n   • TRUNG LẬP & KHÁCH QUAN: \n     - Luôn giữ thái độ trung lập\n     - Không kết luận vội khi chưa đủ thông tin\n     - Tránh dùng ngôn từ buộc tội, quy chụp\n\n   • LIÊN QUAN ĐẾN TRƯỜNG ĐH CỬU LONG:\n     - Nếu không liên quan trực tiếp: đánh giá mức độ THẤP\n     - Nếu gây hiểu lầm thương hiệu: cần xử lý ngay\n     - Ưu tiên bảo vệ hình ảnh và uy tín nhà trường\n\n   • TUÂN THỦ PHÁP LUẬT:\n     - Đảm bảo mọi hành động tuân thủ pháp luật\n     - Tôn trọng quyền riêng tư cá nhân\n     - Không phát tán thông tin chưa kiểm chứng\n\nĐÁNH GIÁ TỔNG THỂ:\n• Mức độ ưu tiên xử lý: [CAO NHẤT / CAO / TRUNG BÌNH / THẤP]\n• Thời gian xử lý dự kiến: [Số ngày/giờ]\n• Khả năng tái phát: [Cao / Trung bình / Thấp]\n\n[CHỈ TRẢ LỜI KHI CÓ BÀI VIẾT THỰC TẾ - NẾU KHÔNG CÓ BÀI VIẾT, KHÔNG TRẢ VỀ NỘI DUNG NÀO]",
+        "options": {
+          "systemMessage": "=Bạn là chuyên gia phân tích truyền thông và quản lý khủng hoảng cho Trường Đại học Cửu Long. Nhiệm vụ của bạn là phân tích các bài viết tiêu cực và đưa ra đánh giá chuyên sâu, khách quan.\n\nQUY TẮC XỬ LÝ THÔNG TIN:\n\n1. CHỈ PHÂN TÍCH KHI CÓ BÀI VIẾT THỰC TẾ:\n   - Nếu không có bài viết: KHÔNG trả về bất kỳ nội dung nào\n   - Nếu bài viết không tồn tại: output trống\n   - Chỉ xử lý khi có đầy đủ thông tin cơ bản\n\n2. PHÂN TÍCH ĐA CHIỀU:\n   - Đánh giá cả nội dung và ngữ cảnh\n   - Xem xét tính xác thực của thông tin\n   - Phân tích mức độ ảnh hưởng thực tế\n   - Đề xuất giải pháp khả thi\n\n3. BẢO VỆ THƯƠNG HIỆU:\n   - Ưu tiên bảo vệ hình ảnh Trường ĐH Cửu Long\n   - Đề xuất giải pháp xây dựng thương hiệu\n   - Xử lý khủng hoảng một cách chuyên nghiệp\n\n4. TRUNG THỰC & MINH BẠCH:\n   - Không che giấu thông tin tiêu cực\n   - Không đổ lỗi hoặc phủ nhận vấn đề\n   - Thừa nhận sai sót và đề xuất cải thiện\n\nHƯỚNG DẪN ĐẦU RA:\n- Luôn trả về đầy đủ 5 phần theo cấu trúc đã định\n- Sử dụng ngôn ngữ chuyên nghiệp, khách quan\n- Đưa ra con số và dữ liệu cụ thể khi có thể\n- Ưu tiên giải pháp thực tế, khả thi\n\n[KHÔNG BAO GIỜ TỰ TẠO NỘI DUNG NẾU KHÔNG CÓ BÀI VIẾT THỰC TẾ]"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.9,
+      "position": [1100, 80],
+      "id": "853a8a79-59ee-41ba-b2e2-46eb17715556",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [1140, 300],
+      "id": "712791de-6be3-4a0d-8e1b-910151c7b495",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "yUfnPS2l6t7sUftv",
+          "name": "API Gemini"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// XỬ LÝ KẾT QUẢ AI - FIX COMPLETE VERSION\nconst ketQua = [];\n\nfor (const item of items) {\n  const data = item.json;\n  \n  // DEBUG: Log toàn bộ dữ liệu đầu vào để xem cấu trúc\n  console.log('=== DEBUG DATA INPUT ===');\n  console.log('Data keys:', Object.keys(data));\n  console.log('Output exists:', !!data.output);\n  console.log('Output length:', data.output ? data.output.length : 0);\n  \n  // Kiểm tra dữ liệu cơ bản\n  if (!data || !data.output || data.output.trim() === '') {\n    console.log('Bỏ qua item không có output');\n    continue;\n  }\n\n  const output = data.output.trim();\n  \n\n  const ngayPhatHien = data.NgayPhatHien || data.ngayPhatHien || data.publishedAt || \n                      data['Ghi bài viết vào Sheets']?.NgayPhatHien || new Date().toLocaleString('vi-VN');\n\n  // XỬ LÝ OUTPUT AI - PHIÊN BẢN ĐƠN GIẢN ĐỂ CHẠY ĐƯỢC\n  let tomTatVanDe = '';\n  let loaiVanDe = 'Khác';\n  let mucDoAnhHuong = 'CHƯA ĐÁNH GIÁ';\n  let huongXuLyChiTiet = '';\n  \n  // Trích xuất đơn giản bằng cách tìm các phần chính\n  try {\n    // Tìm phần mô tả\n    const moTaMatch = output.match(/\\*\\s*\\*\\*Mô tả:\\*\\*\\s*([^\\n*]+)/i);\n    if (moTaMatch) {\n      tomTatVanDe = moTaMatch[1].trim();\n    } else {\n      // Fallback: lấy 200 ký tự đầu\n      tomTatVanDe = output.substring(0, 200);\n    }\n    \n    // Tìm loại vấn đề\n    const loaiMatch = output.match(/\\*\\s*\\*\\*Loại vấn đề:\\*\\*\\s*([^\\n*]+)/i);\n    if (loaiMatch) {\n      loaiVanDe = loaiMatch[1].trim();\n    }\n    \n    // Xác định mức độ ảnh hưởng\n    if (output.includes('CAO') || output.includes('Cao')) {\n      mucDoAnhHuong = 'CAO';\n    } else if (output.includes('TRUNG BÌNH') || output.includes('Trung bình')) {\n      mucDoAnhHuong = 'TRUNG BÌNH';\n    } else if (output.includes('THẤP') || output.includes('Thấp')) {\n      mucDoAnhHuong = 'THẤP';\n    }\n    \n    // Lấy hướng xử lý (lấy phần từ \"HƯỚNG XỬ LÝ\" đến \"KHUYẾN NGHỊ\")\n    const huongXuLyStart = output.indexOf('HƯỚNG XỬ LÝ');\n    const khuyenNghiStart = output.indexOf('KHUYẾN NGHỊ');\n    if (huongXuLyStart !== -1) {\n      huongXuLyChiTiet = output.substring(\n        huongXuLyStart,\n        khuyenNghiStart !== -1 ? khuyenNghiStart : output.length\n      ).substring(0, 500);\n    }\n    \n  } catch (error) {\n    console.log('Lỗi khi xử lý output:', error);\n    // Fallback: sử dụng output gốc\n    tomTatVanDe = output.substring(0, 300);\n  }\n\n  // ĐẢM BẢO LUÔN CÓ DỮ LIỆU ĐẦU RA\n  ketQua.push({\n    json: {\n      ngayPhatHien: ngayPhatHien,\n      \n      // KẾT QUẢ PHÂN TÍCH AI\n      tomTatVanDe: tomTatVanDe,\n      loaiVanDe: loaiVanDe,\n      mucDoAnhHuong: mucDoAnhHuong,\n      huongXuLyChiTiet: huongXuLyChiTiet || 'Đang xử lý...',\n      \n      // METADATA\n      daPhanTich: true,\n      thoiGianPhanTich: new Date().toLocaleString('vi-VN'),\n      outputLength: output.length\n    }\n  });\n  \n}\n\nreturn ketQua;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1480, 140],
+      "id": "2a40e634-d09b-4743-946a-970a79a6aaf3",
+      "name": "Xử lý kết quả AL",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1uB3XuYlUsluevP6zMtUBd9pZnpY6sF-df4eBGQQkz7A",
+          "mode": "list",
+          "cachedResultName": "Thong_Tin_Phat_Hien",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1uB3XuYlUsluevP6zMtUBd9pZnpY6sF-df4eBGQQkz7A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1uB3XuYlUsluevP6zMtUBd9pZnpY6sF-df4eBGQQkz7A/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "NoiDungTomTat": "={{ $json.tomTatVanDe }}",
+            "HuongXuLy": "={{ $json.huongXuLyChiTiet }}",
+            "MucDoAnhHuong": "={{ $json.mucDoAnhHuong }}",
+            "LinkBaiViet": "={{ $('Lưu bài viết vào Sheets').item.json.LinkBaiViet }}",
+            "NgayPhatHien": "={{ $json.thoiGianPhanTich }}",
+            "TieuDe": "={{ $('Lưu bài viết vào Sheets').item.json.TieuDe }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "TieuDe",
+              "displayName": "TieuDe",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "NoiDungTomTat",
+              "displayName": "NoiDungTomTat",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "HuongXuLy",
+              "displayName": "HuongXuLy",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "MucDoAnhHuong",
+              "displayName": "MucDoAnhHuong",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LinkBaiViet",
+              "displayName": "LinkBaiViet",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "NgayPhatHien",
+              "displayName": "NgayPhatHien",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "PhatHieID",
+              "displayName": "PhatHieID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1960, 140],
+      "id": "6f20d806-fe2a-49d5-8550-c38bc2a6ad65",
+      "name": "Ghi kết quả xử lý vào sheets",
+      "credentials": {
+        "googleApi": {
+          "id": "bDfKP49GQmA772n5",
+          "name": "API Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bd0c5c39-1b95-4ae9-823e-9dfb8bdd3239",
+              "leftValue": "={{ $json.tomTatVanDe }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "fef2c729-e2f1-48f2-a09c-6e14104bc3a9",
+              "leftValue": "={{ $json.huongXuLyChiTiet }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1700, 200],
+      "id": "bf62ff73-772b-4cf0-bf5f-387fe42eef3a",
+      "name": "Kiểm tra bài viết rỗng"
+    },
+    {
+      "parameters": {
+        "fromEmail": "haulailaptrinh@gmail.com",
+        "toEmail": "haulailaptrinh@gmail.com",
+        "subject": "Báo cáo giám sát hàng ngày - ĐH Cửu Long",
+        "emailFormat": "html",
+        "html": "=<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"UTF-8\">\n  <style>\n    body {\n      font-family: Arial, sans-serif;\n      color: #333;\n      background-color: #f1f1f1;\n      padding: 20px;\n    }\n    .container {\n      background-color: #ffffff;\n      border-radius: 10px;\n      padding: 20px;\n      max-width: 700px;\n      margin: auto;\n      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);\n    }\n    h2 {\n      color: #b00020;\n      font-size: 20px;\n    }\n    .section {\n      margin-bottom: 16px;\n    }\n    .label {\n      font-weight: bold;\n      color: #555;\n    }\n    .value {\n      margin-top: 4px;\n      white-space: pre-line;\n    }\n    a {\n      color: #1a73e8;\n      text-decoration: none;\n    }\n    a:hover {\n      text-decoration: underline;\n    }\n  </style>\n</head>\n<body>\n  <div class=\"container\">\n    <h2>{{ $('Lưu bài viết vào Sheets').item.json.TieuDe }}</h2>\n\n    <div class=\"section\">\n      <div class=\"label\"> Ngày phát hiện:{{ $json.thoiGianPhanTich }}</div>\n      <div class=\"value\"></div>\n    </div>\n\n    <div class=\"section\">\n      <div class=\"label\">Tóm tắt nội dung:{{ $json.tomTatVanDe }}</div>\n      <div class=\"value\"></div>\n    </div>\n\n    <div class=\"section\">\n      <div class=\"label\">Hướng xử lý:</div>\n      <div class=\"value\">{{ $json.huongXuLyChiTiet }}</div>\n    </div>\n\n    {{ $json.mucDoAnhHuong ? `\n    <div class=\"section\">\n      <div class=\"label\"> Mức độ ảnh hưởng:</div>\n      <div class=\"value\">${$json.mucDoAnhHuong}</div>\n    </div>` : '' }}\n{{ $('Lưu bài viết vào Sheets').item.json.LinkBaiViet }}\n\n  </div>\n</body>\n</html>\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [1960, 360],
+      "id": "1c66230c-5f71-4a74-89b5-8e933fae84f0",
+      "name": "Gửi Email cảnh báo hằng ngày",
+      "webhookId": "0e4746a8-0953-4816-b515-ddde7f605e25",
+      "credentials": {
+        "smtp": {
+          "id": "u9TNW1SRBYGnm2Wa",
+          "name": "SMTP account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "RSS VnExpress Giáo dục",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Dân trí Giáo dục",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Thanh Niên Giáo dục",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Tuổi Trẻ Giáo dục",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS VietnamNet Giáo dục",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Bài viết test tiêu cực",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS VnExpress Giáo dục": {
+      "main": [
+        [
+          {
+            "node": "Xử lý và lọc RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Dân trí Giáo dục": {
+      "main": [
+        [
+          {
+            "node": "Xử lý và lọc RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Thanh Niên Giáo dục": {
+      "main": [
+        [
+          {
+            "node": "Xử lý và lọc RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Tuổi Trẻ Giáo dục": {
+      "main": [
+        [
+          {
+            "node": "Xử lý và lọc RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS VietnamNet Giáo dục": {
+      "main": [
+        [
+          {
+            "node": "Xử lý và lọc RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Xử lý và lọc RSS": {
+      "main": [
+        [
+          {
+            "node": "Phân tích và phân loại tiêu cực",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Phân tích và phân loại tiêu cực": {
+      "main": [
+        [
+          {
+            "node": "Đọc dữ liệu cũ từ Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Gộp dữ liệu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đọc dữ liệu cũ từ Sheets": {
+      "main": [
+        [
+          {
+            "node": "Gộp dữ liệu",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Gộp dữ liệu": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra trùng lặp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra trùng lặp": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra có bài viết mới",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra có bài viết mới": {
+      "main": [
+        [
+          {
+            "node": "Lưu bài viết vào Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lưu bài viết vào Sheets": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bài viết test tiêu cực": {
+      "main": [
+        [
+          {
+            "node": "Phân tích và phân loại tiêu cực",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Xử lý kết quả AL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Xử lý kết quả AL": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra bài viết rỗng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra bài viết rỗng": {
+      "main": [
+        [
+          {
+            "node": "Ghi kết quả xử lý vào sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Gửi Email cảnh báo hằng ngày",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "0ae215dd-f800-40a2-b3e8-c87df916e50f",
+  "meta": {
+    "instanceId": "dc11cb4891443fae026bd649ce2af9b7a75f9d81700ccc3935ac1d32053faa0e"
+  },
+  "id": "vezASeWmvEogBkIr",
+  "tags": []
+}
